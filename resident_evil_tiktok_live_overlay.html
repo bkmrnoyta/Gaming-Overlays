@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resident Evil — TikTok Live Gaming Overlay (1080x1920)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. THEME TOKENS (BIOHAZARD TACTICAL PALETTES)
+       ========================================================================== */
+    :root {
+      --re-accent: #ff1e38;
+      --re-secondary: #ff9d00;
+      --re-glow: rgba(255, 30, 56, 0.65);
+      --re-sec-glow: rgba(255, 157, 0, 0.5);
+      --re-tint: rgba(255, 30, 56, 0.06);
+      --re-bg-bar: rgba(10, 12, 16, 0.96);
+    }
+
+    [data-re-theme="tvirus"] {
+      --re-accent: #00ff88;
+      --re-secondary: #00e5ff;
+      --re-glow: rgba(0, 255, 136, 0.65);
+      --re-sec-glow: rgba(0, 229, 255, 0.5);
+      --re-tint: rgba(0, 255, 136, 0.06);
+    }
+
+    [data-re-theme="plagas"] {
+      --re-accent: #ffaa00;
+      --re-secondary: #ff1e38;
+      --re-glow: rgba(255, 170, 0, 0.68);
+      --re-sec-glow: rgba(255, 30, 56, 0.5);
+      --re-tint: rgba(255, 170, 0, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background-color: #06080c;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-orbitron { font-family: 'Orbitron', sans-serif; }
+    .font-rajdhani { font-family: 'Rajdhani', sans-serif; }
+
+    /* ==========================================================================
+       2. MOBILE-FIRST RESPONSIVE STUDIO SHELL & SCALED 9:16 PREVIEW STAGE
+       ========================================================================== */
+    #studio-app {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 20px;
+      padding: 16px 14px 36px 14px;
+      background:
+        radial-gradient(circle at 50% 10%, rgba(255, 30, 56, 0.12), transparent 55%),
+        radial-gradient(circle at 85% 85%, rgba(15, 23, 42, 0.85), #06080c);
+    }
+
+    @media (min-width: 900px) {
+      #studio-app {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        overflow: hidden;
+        padding: 20px 32px;
+        gap: 32px;
+      }
+    }
+
+    /* Dedicated Preview Stage Wrapper */
+    #preview-stage-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 900px) {
+      #preview-stage-wrap {
+        width: auto;
+        height: calc(100vh - 40px);
+      }
+    }
+
+    /* Explicitly Sized 9:16 Preview Box (Sized via JS: width = stageW, height = stageW * 16/9) */
+    #preview-frame-holder {
+      position: relative;
+      width: 300px;
+      height: 533px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.9),
+        0 0 0 1.5px rgba(255, 255, 255, 0.16);
+      /* Subtle dark checkerboard background so transparent cutouts are unmistakably clear */
+      background-color: #0d1017;
+      background-image:
+        linear-gradient(45deg, #151a24 25%, transparent 25%),
+        linear-gradient(-45deg, #151a24 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #151a24 75%),
+        linear-gradient(-45deg, transparent 75%, #151a24 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    /* ==========================================================================
+       3. EXACT 1080x1920 OVERLAY STAGE (IDENTICAL IN PREVIEW & EXPORTED HTML)
+       ========================================================================== */
+    #overlay-stage-1080 {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1080px;
+      height: 1920px;
+      transform-origin: top left;
+      transform: scale(0.2777);
+      background: transparent;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #bio-particles {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .overlay-canvas {
+      position: relative;
+      z-index: 2;
+      width: 1080px;
+      height: 1920px;
+      padding: 145px 32px 115px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      pointer-events: none;
+    }
+
+    /* High-Visibility Tactical Biohazard Frame */
+    .tac-box {
+      position: relative;
+      background: var(--re-tint);
+      border: 2.5px solid var(--re-accent);
+      border-radius: 10px;
+      box-shadow:
+        0 0 18px var(--re-glow),
+        inset 0 0 16px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Animated Laser Scanline Sweep on Top Border */
+    .tac-box::after {
+      content: "";
+      position: absolute;
+      top: -3px;
+      left: 6%;
+      width: 165px;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #ffffff, var(--re-accent), transparent);
+      box-shadow: 0 0 12px #ffffff, 0 0 18px var(--re-accent);
+      animation: scanSweep 4s linear infinite;
+      pointer-events: none;
+    }
+
+    .tac-box.alt-scan::after {
+      background: linear-gradient(90deg, transparent, #ffffff, var(--re-secondary), transparent);
+      box-shadow: 0 0 12px #ffffff, 0 0 18px var(--re-secondary);
+      animation-delay: 1.7s;
+    }
+
+    @keyframes scanSweep {
+      0% { left: 4%; opacity: 0; }
+      12% { opacity: 1; }
+      88% { opacity: 1; }
+      100% { left: 80%; opacity: 0; }
+    }
+
+    /* Tactical Corner Brackets */
+    .bracket {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .b-tl {
+      top: -4px; left: -4px;
+      border-top: 4.5px solid #ffffff;
+      border-left: 4.5px solid #ffffff;
+      border-top-left-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-accent));
+    }
+    .b-tr {
+      top: -4px; right: -4px;
+      border-top: 4.5px solid var(--re-secondary);
+      border-right: 4.5px solid var(--re-secondary);
+      border-top-right-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-sec-glow));
+    }
+    .b-bl {
+      bottom: -4px; left: -4px;
+      border-bottom: 4.5px solid var(--re-secondary);
+      border-left: 4.5px solid var(--re-secondary);
+      border-bottom-left-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-sec-glow));
+    }
+    .b-br {
+      bottom: -4px; right: -4px;
+      border-bottom: 4.5px solid #ffffff;
+      border-right: 4.5px solid #ffffff;
+      border-bottom-right-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-accent));
+    }
+
+    /* Tactical Top Header Badge */
+    .zone-badge {
+      position: absolute;
+      top: -15px;
+      left: 22px;
+      background: #0b0d12;
+      border: 2px solid var(--re-accent);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.9), 0 0 10px var(--re-glow);
+      color: #ffffff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      padding: 3px 14px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 12;
+      text-transform: uppercase;
+    }
+
+    .zone-badge .dot-accent {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--re-secondary);
+      box-shadow: 0 0 8px var(--re-secondary);
+    }
+
+    /* ==========================================================================
+       4. EXACT LAYOUT ZONES
+       ========================================================================== */
+    /* 1. Top Deck: Wide Facecam (618x380) + True 1:1 Square Stream Goals (380x380) */
+    .top-deck {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 18px;
+      height: 380px;
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .facecam-zone {
+      width: 100%;
+      height: 380px;
+      position: relative;
+    }
+
+    .goals-zone {
+      width: 380px;
+      height: 380px;
+      position: relative;
+    }
+
+    /* 2. Middle Section: Gameplay Capture (635px, No Top Badge) + Attached Disclaimer Bar */
+    .gameplay-group {
+      width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gameplay-zone {
+      width: 100%;
+      height: 635px;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-bottom: none;
+    }
+
+    .disclaimer-strip {
+      width: 100%;
+      min-height: 48px;
+      background: var(--re-bg-bar);
+      border: 2.5px solid var(--re-accent);
+      border-top: 2px solid var(--re-secondary);
+      border-bottom-left-radius: 10px;
+      border-bottom-right-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9), 0 0 14px var(--re-glow);
+      display: flex;
+      align-items: center;
+      padding: 7px 14px;
+      gap: 12px;
+      position: relative;
+      z-index: 12;
+    }
+
+    .disclaimer-pill {
+      background: var(--re-secondary);
+      color: #090b0f;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px var(--re-sec-glow);
+    }
+
+    #disclaimer-text-out {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+
+    /* 3. Bottom Section: Live Chat Zone (flex: 1) */
+    .chat-zone {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Preview-only Watermarks & Safe Margin Guides (Excluded from Export) */
+    .preview-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      padding: 16px;
+    }
+
+    .safe-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.04);
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: rgba(255, 255, 255, 0.48);
+      pointer-events: none;
+      z-index: 20;
+    }
+    .safe-top { top: 0; height: 145px; border-bottom-width: 1.5px; }
+    .safe-bottom { bottom: 0; height: 115px; border-top-width: 1.5px; }
+  </style>
+</head>
+<body data-re-theme="umbrella">
+
+  <div id="studio-app">
+    <!-- =======================================================================
+         TOP / LEFT: SCALED 1080x1920 LIVE PREVIEW STAGE
+         ======================================================================= -->
+    <div id="preview-stage-wrap">
+      <div class="flex items-center justify-between w-full max-w-[340px] mb-2 px-1">
+        <span class="font-orbitron text-[10px] font-bold tracking-widest text-rose-400 uppercase flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+          Live 1080×1920 Preview
+        </span>
+        <span id="scale-readout" class="text-[10px] font-mono text-slate-400">9:16 FIT</span>
+      </div>
+
+      <div id="preview-frame-holder">
+        <div id="overlay-stage-1080">
+          <!-- Floating Bio-Spores Canvas -->
+          <canvas id="bio-particles" width="1080" height="1920"></canvas>
+
+          <!-- TikTok Safe Margin Preview Guides -->
+          <div id="guide-top" class="safe-guide safe-top">TIKTOK TOP UI SAFE ZONE (145PX)</div>
+          <div id="guide-bottom" class="safe-guide safe-bottom">TIKTOK BOTTOM UI SAFE ZONE (115PX)</div>
+
+          <!-- Exact 1080x1920 Transparent Overlay Layout -->
+          <div class="overlay-canvas">
+
+            <!-- 1. TOP DECK: Wide Facecam (618x380) + True 1:1 Square Stream Goals (380x380) -->
+            <div class="top-deck">
+              <div class="tac-box facecam-zone">
+                <span class="bracket b-tl"></span>
+                <span class="bracket b-tr"></span>
+                <span class="bracket b-bl"></span>
+                <span class="bracket b-br"></span>
+                <div id="badge-facecam" class="zone-badge"><span class="dot-accent"></span> <span id="label-facecam-out">FACECAM</span></div>
+
+                <div class="preview-watermark">
+                  <span id="watermark-facecam-out" class="font-orbitron text-xl font-extrabold tracking-widest">FACECAM</span>
+                  <span class="text-sm opacity-80 mt-1">Wide Cutout (618 × 380)</span>
+                </div>
+              </div>
+
+              <div class="tac-box alt-scan goals-zone">
+                <span class="bracket b-tl"></span>
+                <span class="bracket b-tr"></span>
+                <span class="bracket b-bl"></span>
+                <span class="bracket b-br"></span>
+                <div id="badge-goals" class="zone-badge"><span class="dot-accent"></span> <span id="label-goals-out">STREAM GOALS</span></div>
+
+                <div class="preview-watermark">
+                  <span id="watermark-goals-out" class="font-orbitron text-xl font-extrabold tracking-widest">STREAM GOALS</span>
+                  <span class="text-sm opacity-80 mt-1">1:1 Square (380 × 380)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. MIDDLE SECTION: Gameplay Capture (635px, No Top Badge) + Attached Disclaimer Bar -->
+            <div class="gameplay-group">
+              <div class="tac-box alt-scan gameplay-zone">
+                <span class="bracket b-tl"></span>
+                <span class="bracket b-tr"></span>
+
+                <div class="preview-watermark">
+                  <span class="font-orbitron text-3xl font-black tracking-widest">GAMEPLAY CAPTURE</span>
+                  <span class="text-lg opacity-80 mt-2">1016 × 635 Transparent Cutout (Place Game Below)</span>
+                </div>
+              </div>
+
+              <div class="disclaimer-strip">
+                <span class="disclaimer-pill">☣ NOTICE</span>
+                <span id="disclaimer-text-out">DISCLAIMER: FICTIONAL HORROR VIDEO GAMEPLAY • ALL SCENES ARE SIMULATED FOR ENTERTAINMENT PURPOSES ONLY</span>
+              </div>
+            </div>
+
+            <!-- 3. BOTTOM SECTION: Live Chat Zone (flex: 1) -->
+            <div class="tac-box chat-zone">
+              <span class="bracket b-tl"></span>
+              <span class="bracket b-tr"></span>
+              <span class="bracket b-bl"></span>
+              <span class="bracket b-br"></span>
+              <div id="badge-chat" class="zone-badge"><span class="dot-accent"></span> <span id="label-chat-out">LIVE CHAT</span></div>
+
+              <div class="preview-watermark">
+                <span id="watermark-chat-out" class="font-orbitron text-2xl font-extrabold tracking-widest">LIVE CHAT</span>
+                <span class="text-base opacity-80 mt-1">Transparent Cutout (Place Chat Widget Below)</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         BOTTOM / RIGHT: CUSTOMIZATION & EXPORT CONTROLS PANEL
+         ======================================================================= -->
+    <aside class="w-full max-w-[400px] md:max-h-[94vh] md:overflow-y-auto bg-slate-950/95 border border-slate-800 rounded-2xl p-5 shadow-2xl flex flex-col gap-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl text-rose-500">☣</span>
+          <div>
+          <label for="input-facecam-label" class="block text-[10.5px] font-semibold text-slate-400 mb-1">Top-Left Wide Box Label (Default: FACECAM)</label>
+          <input id="input-facecam-label" type="text" value="FACECAM" maxlength="28" placeholder="Leave blank to hide badge..."
+            class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 rounded-lg px-3 py-2 text-xs text-white font-orbitron tracking-wider focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="input-goals-label" class="block text-[10.5px] font-semibold text-slate-400 mb-1">Top-Right 1:1 Label</label>
+            <input id="input-goals-label" type="text" value="STREAM GOALS" maxlength="24" placeholder="Hide if empty"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 rounded-lg px-2.5 py-2 text-xs text-white font-orbitron tracking-wider focus:outline-none" />
+          </div>
+          <div>
+            <label for="input-chat-label" class="block text-[10.5px] font-semibold text-slate-400 mb-1">Live Chat Label</label>
+            <input id="input-chat-label" type="text" value="LIVE CHAT" maxlength="24" placeholder="Hide if empty"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 rounded-lg px-2.5 py-2 text-xs text-white font-orbitron tracking-wider focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Editable Disclaimer Text + 3 Quick Safety Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="disclaimer-input" class="text-xs font-bold text-slate-300">3. Anti-Restriction Disclaimer</label>
+          <span class="text-[10px] text-amber-400 font-semibold">Live Editable</span>
+        </div>
+        <textarea id="disclaimer-input" rows="2" maxlength="165"
+          class="w-full bg-slate-900 border border-slate-700 focus:border-rose-500 rounded-xl p-2.5 text-xs text-slate-100 font-medium leading-relaxed focus:outline-none resize-none">DISCLAIMER: FICTIONAL HORROR VIDEO GAMEPLAY • ALL SCENES ARE SIMULATED FOR ENTERTAINMENT PURPOSES ONLY</textarea>
+
+        <div class="mt-2">
+          <span class="block text-[10px] text-slate-400 font-semibold mb-1.5">Quick Safety Presets:</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="setPreset(0)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 cursor-pointer transition">
+              Simulated RE
+            </button>
+            <button onclick="setPreset(1)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 cursor-pointer transition">
+              18+ Fiction
+            </button>
+            <button onclick="setPreset(2)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 cursor-pointer transition">
+              Short Tag
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Bio-Spore Particle Density Slider + Safe Margin Toggle -->
+      <div class="grid grid-cols-1 gap-2.5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="particle-slider" class="text-xs font-bold text-slate-200">4. Bio-Spore Particle Density</label>
+            <span id="particle-count-label" class="font-orbitron text-[10px] font-bold text-rose-400">38</span>
+          </div>
+          <input id="particle-slider" type="range" min="0" max="80" value="38"
+            class="w-full accent-rose-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">TikTok UI Safe Guides</div>
+            <div class="text-[10px] text-slate-400">Top 145px &amp; Bottom 115px preview margins</div>
+          </div>
+          <button id="btn-guides" onclick="toggleGuides()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-300 font-orbitron text-[10px] font-bold cursor-pointer transition">
+            ON
+          </button>
+        </div>
+      </div>
+
+      <!-- 5. Custom Filename & Standalone Download -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+        <div>
+          <label for="input-filename" class="block text-[10.5px] font-semibold text-slate-300 mb-1">5. Export Filename (.html)</label>
+          <input id="input-filename" type="text" value="resident-evil-overlay.html" maxlength="64" placeholder="resident-evil-overlay.html"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 rounded-lg px-3 py-2 text-xs text-amber-300 font-mono focus:outline-none" />
+        </div>
+
+        <button onclick="downloadCleanHTML()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-500 hover:brightness-110 text-white font-orbitron font-extrabold text-xs tracking-wider shadow-lg shadow-rose-950/70 cursor-pointer transition flex items-center justify-center gap-2">
+          <span>⬇</span>
+          <span>Download Clean HTML (1080x1920)</span>
+        </button>
+
+        <p class="text-[10.5px] text-slate-400 leading-relaxed">
+          Exports a pure standalone <b class="text-slate-200">1080×1920</b> transparent <code class="text-amber-400">.html</code> file with zero preview wrappers—ready for GitHub Pages and TikTok LIVE Studio.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. MOBILE-FIRST RESPONSIVE 9:16 PREVIEW STAGE SCALER
+       ========================================================================== */
+    const previewHolder = document.getElementById('preview-frame-holder');
+    const overlayStage = document.getElementById('overlay-stage-1080');
+    const scaleReadout = document.getElementById('scale-readout');
+
+    function updatePreviewScale() {
+      if (!previewHolder || !overlayStage) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let stageWidth;
+
+      if (vw < 900) {
+        // Mobile / Tablet stacked layout: fit nicely between 270px and 330px wide
+        const maxByWidth = Math.min(vw - 36, 330);
+        const maxByHeight = Math.max(460, Math.min(vh * 0.62, 586)) * (1080 / 1920);
+        stageWidth = Math.round(Math.max(260, Math.min(maxByWidth, maxByHeight)));
+      } else {
+        // Desktop side-by-side layout: fit within viewport height
+        const availH = Math.max(520, vh - 80);
+        const maxByHeight = availH * (1080 / 1920);
+        const maxByWidth = Math.min(vw * 0.42, 440);
+        stageWidth = Math.round(Math.min(maxByHeight, maxByWidth));
+      }
+
+      const stageHeight = Math.round(stageWidth * (1920 / 1080));
+      const scale = stageWidth / 1080;
+
+      previewHolder.style.width = `${stageWidth}px`;
+      previewHolder.style.height = `${stageHeight}px`;
+      overlayStage.style.transform = `scale(${scale})`;
+
+      if (scaleReadout) {
+        scaleReadout.textContent = `${stageWidth}×${stageHeight} (${Math.round(scale * 100)}%)`;
+      }
+    }
+
+    // Run immediately, on next animation frame, on load, and on resize
+    updatePreviewScale();
+    requestAnimationFrame(updatePreviewScale);
+    window.addEventListener('load', updatePreviewScale);
+    window.addEventListener('resize', updatePreviewScale);
+
+    /* ==========================================================================
+       2. EDITABLE BADGE LABELS, THEME & DISCLAIMER CONTROLS
+       ========================================================================== */
+    function bindBadgeLabel(inputId, badgeId, outId, watermarkId, fallbackWatermark) {
+      const inputEl = document.getElementById(inputId);
+      const badgeEl = document.getElementById(badgeId);
+      const outEl = document.getElementById(outId);
+      const watermarkEl = document.getElementById(watermarkId);
+
+      function sync() {
+        const val = inputEl.value.trim();
+        if (val === '') {
+          badgeEl.style.display = 'none';
+          outEl.textContent = '';
+          if (watermarkEl) watermarkEl.textContent = fallbackWatermark;
+        } else {
+          badgeEl.style.display = 'flex';
+          outEl.textContent = val;
+          if (watermarkEl) watermarkEl.textContent = val;
+        }
+      }
+
+      inputEl.addEventListener('input', sync);
+      sync();
+    }
+
+    bindBadgeLabel('input-facecam-label', 'badge-facecam', 'label-facecam-out', 'watermark-facecam-out', 'FACECAM');
+    bindBadgeLabel('input-goals-label', 'badge-goals', 'label-goals-out', 'watermark-goals-out', '1:1 BOX');
+    bindBadgeLabel('input-chat-label', 'badge-chat', 'label-chat-out', 'watermark-chat-out', 'LIVE CHAT');
+
+    const presets = [
+      "DISCLAIMER: FICTIONAL HORROR VIDEO GAMEPLAY • ALL SCENES ARE SIMULATED FOR ENTERTAINMENT PURPOSES ONLY",
+      "☣ MATURE HORROR GAMING (18+): RESIDENT EVIL FICTIONAL SIMULATION — NO REAL-WORLD VIOLENCE OR HARM.",
+      "⚠️ NOTICE: FICTIONAL VIDEO GAMEPLAY ONLY (RESIDENT EVIL). ALL HORROR ELEMENTS ARE CGI."
+    ];
+
+    const disclaimerInput = document.getElementById('disclaimer-input');
+    const disclaimerOut = document.getElementById('disclaimer-text-out');
+
+    disclaimerInput.addEventListener('input', (e) => {
+      disclaimerOut.textContent = e.target.value.trim() || presets[0];
+    });
+
+    function setPreset(idx) {
+      const val = presets[idx] || presets[0];
+      disclaimerInput.value = val;
+      disclaimerOut.textContent = val;
+    }
+
+    let currentTheme = 'umbrella';
+    const palettes = {
+      umbrella: ['#ff1e38', '#ff9d00', '#ffffff'],
+      tvirus: ['#00ff88', '#00e5ff', '#ffffff'],
+      plagas: ['#ffaa00', '#ff1e38', '#ffffff']
+    };
+    let activePalette = palettes.umbrella;
+
+    function setTheme(theme) {
+      currentTheme = theme;
+      document.body.setAttribute('data-re-theme', theme);
+      activePalette = palettes[theme] || palettes.umbrella;
+
+      const map = {
+        umbrella: {
+          el: document.getElementById('btn-theme-umbrella'),
+          active: 'py-2 px-2 rounded-xl bg-rose-600/20 border-2 border-rose-500 text-rose-300 font-orbitron text-[10px] font-bold cursor-pointer transition'
+        },
+        tvirus: {
+          el: document.getElementById('btn-theme-tvirus'),
+          active: 'py-2 px-2 rounded-xl bg-emerald-600/20 border-2 border-emerald-500 text-emerald-300 font-orbitron text-[10px] font-bold cursor-pointer transition'
+        },
+        plagas: {
+          el: document.getElementById('btn-theme-plagas'),
+          active: 'py-2 px-2 rounded-xl bg-amber-600/20 border-2 border-amber-500 text-amber-300 font-orbitron text-[10px] font-bold cursor-pointer transition'
+        }
+      };
+
+      Object.entries(map).forEach(([key, cfg]) => {
+        if (!cfg.el) return;
+        cfg.el.className = key === theme
+          ? cfg.active
+          : 'py-2 px-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 font-orbitron text-[10px] font-bold cursor-pointer transition';
+      });
+
+      spores.forEach((s) => {
+        s.color = activePalette[Math.floor(Math.random() * activePalette.length)];
+      });
+    }
+
+    let guidesOn = true;
+    function toggleGuides() {
+      guidesOn = !guidesOn;
+      document.getElementById('guide-top').style.display = guidesOn ? 'flex' : 'none';
+      document.getElementById('guide-bottom').style.display = guidesOn ? 'flex' : 'none';
+      const btn = document.getElementById('btn-guides');
+      btn.textContent = guidesOn ? 'ON' : 'OFF';
+      btn.className = guidesOn
+        ? 'px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-300 font-orbitron text-[10px] font-bold cursor-pointer transition'
+        : 'px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 font-orbitron text-[10px] font-bold cursor-pointer transition';
+    }
+
+    /* ==========================================================================
+       3. FLOATING BIO-SPORE & ASH PARTICLES CANVAS
+       ========================================================================== */
+    const pCanvas = document.getElementById('bio-particles');
+    const pCtx = pCanvas.getContext('2d');
+    const particleSlider = document.getElementById('particle-slider');
+    const particleCountLabel = document.getElementById('particle-count-label');
+
+    function createSpore() {
+      return {
+        x: Math.random() * 1080,
+        y: Math.random() * 1920,
+        r: 1.5 + Math.random() * 2.8,
+        vy: 0.4 + Math.random() * 0.95,
+        vx: (Math.random() - 0.5) * 0.4,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.3 + Math.random() * 0.55,
+        color: activePalette[Math.floor(Math.random() * activePalette.length)]
+      };
+    }
+
+    let particleDensity = 38;
+    const spores = Array.from({ length: particleDensity }, createSpore);
+
+    particleSlider.addEventListener('input', (e) => {
+      particleDensity = parseInt(e.target.value, 10) || 0;
+      particleCountLabel.textContent = particleDensity;
+      while (spores.length < particleDensity) spores.push(createSpore());
+      while (spores.length > particleDensity) spores.pop();
+    });
+
+    function animateParticles() {
+      pCtx.clearRect(0, 0, 1080, 1920);
+      for (const s of spores) {
+        s.y -= s.vy;
+        s.phase += 0.015;
+        s.x += s.vx + Math.sin(s.phase) * 0.35;
+
+        if (s.y < -12) { s.y = 1932; s.x = Math.random() * 1080; }
+        if (s.x < -12) s.x = 1092;
+        if (s.x > 1092) s.x = -12;
+
+        pCtx.save();
+        pCtx.globalAlpha = s.alpha;
+        pCtx.fillStyle = s.color;
+        pCtx.shadowColor = s.color;
+        pCtx.shadowBlur = 12;
+        pCtx.beginPath();
+        pCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    /* ==========================================================================
+       4. STANDALONE 1080x1920 TRANSPARENT HTML EXPORTER
+       ========================================================================== */
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function sanitizeFilename(raw) {
+      let clean = (raw || '').trim().replace(/[^a-zA-Z0-9._-]/g, '-');
+      if (!clean) clean = 'resident-evil-overlay.html';
+      if (!clean.toLowerCase().endsWith('.html')) clean += '.html';
+      return clean;
+    }
+
+    function downloadCleanHTML() {
+      const safeDisclaimer = escapeHtml(disclaimerOut.textContent);
+      const facecamLabel = document.getElementById('input-facecam-label').value.trim();
+      const goalsLabel = document.getElementById('input-goals-label').value.trim();
+      const chatLabel = document.getElementById('input-chat-label').value.trim();
+      const fileName = sanitizeFilename(document.getElementById('input-filename').value);
+
+      const facecamBadgeHtml = facecamLabel
+        ? `\n        <div class="zone-badge"><span class="dot-accent"></span> ${escapeHtml(facecamLabel)}</div>`
+        : '';
+      const goalsBadgeHtml = goalsLabel
+        ? `\n        <div class="zone-badge"><span class="dot-accent"></span> ${escapeHtml(goalsLabel)}</div>`
+        : '';
+      const chatBadgeHtml = chatLabel
+        ? `\n      <div class="zone-badge"><span class="dot-accent"></span> ${escapeHtml(chatLabel)}</div>`
+        : '';
+
+      const paletteJson = JSON.stringify(activePalette);
+      const exportParticleCount = particleDensity;
+
+      const standaloneHTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, initial-scale=1.0" />
+  <title>Resident Evil TikTok Live Overlay (1080x1920)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800;900&family=Rajdhani:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --re-accent: #ff1e38;
+      --re-secondary: #ff9d00;
+      --re-glow: rgba(255, 30, 56, 0.65);
+      --re-sec-glow: rgba(255, 157, 0, 0.5);
+      --re-tint: rgba(255, 30, 56, 0.06);
+      --re-bg-bar: rgba(10, 12, 16, 0.96);
+    }
+    [data-re-theme="tvirus"] {
+      --re-accent: #00ff88;
+      --re-secondary: #00e5ff;
+      --re-glow: rgba(0, 255, 136, 0.65);
+      --re-sec-glow: rgba(0, 229, 255, 0.5);
+      --re-tint: rgba(0, 255, 136, 0.06);
+    }
+    [data-re-theme="plagas"] {
+      --re-accent: #ffaa00;
+      --re-secondary: #ff1e38;
+      --re-glow: rgba(255, 170, 0, 0.68);
+      --re-sec-glow: rgba(255, 30, 56, 0.5);
+      --re-tint: rgba(255, 170, 0, 0.06);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      background: transparent !important;
+      overflow: hidden;
+      color: #f8fafc;
+    }
+    #bio-particles {
+      position: fixed;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .overlay-canvas {
+      position: relative;
+      z-index: 2;
+      width: 1080px;
+      height: 1920px;
+      padding: 145px 32px 115px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      pointer-events: none;
+    }
+    .tac-box {
+      position: relative;
+      background: var(--re-tint);
+      border: 2.5px solid var(--re-accent);
+      border-radius: 10px;
+      box-shadow:
+        0 0 18px var(--re-glow),
+        inset 0 0 16px rgba(0, 0, 0, 0.65);
+    }
+    .tac-box::after {
+      content: "";
+      position: absolute;
+      top: -3px;
+      left: 6%;
+      width: 165px;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #ffffff, var(--re-accent), transparent);
+      box-shadow: 0 0 12px #ffffff, 0 0 18px var(--re-accent);
+      animation: scanSweep 4s linear infinite;
+      pointer-events: none;
+    }
+    .tac-box.alt-scan::after {
+      background: linear-gradient(90deg, transparent, #ffffff, var(--re-secondary), transparent);
+      box-shadow: 0 0 12px #ffffff, 0 0 18px var(--re-secondary);
+      animation-delay: 1.7s;
+    }
+    @keyframes scanSweep {
+      0% { left: 4%; opacity: 0; }
+      12% { opacity: 1; }
+      88% { opacity: 1; }
+      100% { left: 80%; opacity: 0; }
+    }
+    .bracket {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .b-tl {
+      top: -4px; left: -4px;
+      border-top: 4.5px solid #ffffff;
+      border-left: 4.5px solid #ffffff;
+      border-top-left-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-accent));
+    }
+    .b-tr {
+      top: -4px; right: -4px;
+      border-top: 4.5px solid var(--re-secondary);
+      border-right: 4.5px solid var(--re-secondary);
+      border-top-right-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-sec-glow));
+    }
+    .b-bl {
+      bottom: -4px; left: -4px;
+      border-bottom: 4.5px solid var(--re-secondary);
+      border-left: 4.5px solid var(--re-secondary);
+      border-bottom-left-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-sec-glow));
+    }
+    .b-br {
+      bottom: -4px; right: -4px;
+      border-bottom: 4.5px solid #ffffff;
+      border-right: 4.5px solid #ffffff;
+      border-bottom-right-radius: 8px;
+      filter: drop-shadow(0 0 6px var(--re-accent));
+    }
+    .zone-badge {
+      position: absolute;
+      top: -15px;
+      left: 22px;
+      background: #0b0d12;
+      border: 2px solid var(--re-accent);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.9), 0 0 10px var(--re-glow);
+      color: #ffffff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      padding: 3px 14px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 12;
+      text-transform: uppercase;
+    }
+    .zone-badge .dot-accent {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--re-secondary);
+      box-shadow: 0 0 8px var(--re-secondary);
+    }
+    .top-deck {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 18px;
+      height: 380px;
+      width: 100%;
+      flex-shrink: 0;
+    }
+    .facecam-zone {
+      width: 100%;
+      height: 380px;
+      position: relative;
+    }
+    .goals-zone {
+      width: 380px;
+      height: 380px;
+      position: relative;
+    }
+    .gameplay-group {
+      width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .gameplay-zone {
+      width: 100%;
+      height: 635px;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-bottom: none;
+    }
+    .disclaimer-strip {
+      width: 100%;
+      min-height: 48px;
+      background: var(--re-bg-bar);
+      border: 2.5px solid var(--re-accent);
+      border-top: 2px solid var(--re-secondary);
+      border-bottom-left-radius: 10px;
+      border-bottom-right-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9), 0 0 14px var(--re-glow);
+      display: flex;
+      align-items: center;
+      padding: 7px 14px;
+      gap: 12px;
+      position: relative;
+      z-index: 12;
+    }
+    .disclaimer-pill {
+      background: var(--re-secondary);
+      color: #090b0f;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px var(--re-sec-glow);
+    }
+    .disclaimer-text {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+    .chat-zone {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+  </style>
+</head>
+<body data-re-theme="${currentTheme}">
+  <canvas id="bio-particles" width="1080" height="1920"></canvas>
+  <div class="overlay-canvas">
+    <div class="top-deck">
+      <div class="tac-box facecam-zone">
+        <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>${facecamBadgeHtml}
+      </div>
+      <div class="tac-box alt-scan goals-zone">
+        <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>${goalsBadgeHtml}
+      </div>
+    </div>
+    <div class="gameplay-group">
+      <div class="tac-box alt-scan gameplay-zone">
+        <span class="bracket b-tl"></span><span class="bracket b-tr"></span>
+      </div>
+      <div class="disclaimer-strip">
+        <span class="disclaimer-pill">☣ NOTICE</span>
+        <span class="disclaimer-text">${safeDisclaimer}</span>
+      </div>
+    </div>
+    <div class="tac-box chat-zone">
+      <span class="bracket b-tl"></span><span class="bracket b-tr"></span><span class="bracket b-bl"></span><span class="bracket b-br"></span>${chatBadgeHtml}
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('bio-particles');
+    const ctx = canvas.getContext('2d');
+    const palette = ${paletteJson};
+    const spores = Array.from({ length: ${exportParticleCount} }, () => ({
+      x: Math.random() * 1080,
+      y: Math.random() * 1920,
+      r: 1.5 + Math.random() * 2.8,
+      vy: 0.4 + Math.random() * 0.95,
+      vx: (Math.random() - 0.5) * 0.4,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.3 + Math.random() * 0.55,
+      color: palette[Math.floor(Math.random() * palette.length)]
+    }));
+    function loop() {
+      ctx.clearRect(0, 0, 1080, 1920);
+      for (const s of spores) {
+        s.y -= s.vy;
+        s.phase += 0.015;
+        s.x += s.vx + Math.sin(s.phase) * 0.35;
+        if (s.y < -12) { s.y = 1932; s.x = Math.random() * 1080; }
+        if (s.x < -12) s.x = 1092;
+        if (s.x > 1092) s.x = -12;
+        ctx.save();
+        ctx.globalAlpha = s.alpha;
+        ctx.fillStyle = s.color;
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  <\/script>
+</body>
+</html>`;
+
+      const blob = new Blob([standaloneHTML], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
